@@ -13,401 +13,503 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Create project files cleanly
+      - name: Generate isolated Seller Hub Pro project
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
-          files = {
-              "settings.gradle.kts": '''pluginManagement {
-                  repositories {
-                      google()
-                      mavenCentral()
-                      gradlePluginPortal()
+          Path("settings.gradle.kts").write_text('''pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "SellerHubPro"
+          include(":app")
+          '''.replace("            ", ""), encoding="utf-8")
+
+          Path("build.gradle.kts").write_text('''plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          '''.replace("            ", ""), encoding="utf-8")
+
+          Path("gradle.properties").write_text('''org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          '''.replace("          ", ""), encoding="utf-8")
+
+          app_main = Path("app/src/main")
+          (app_main / "res/values").mkdir(parents=True, exist_ok=True)
+          (app_main / "java/com/paril/sellerhub").mkdir(parents=True, exist_ok=True)
+          Path("app").mkdir(parents=True, exist_ok=True)
+
+          Path("app/proguard-rules.pro").write_text("# keep rules\n", encoding="utf-8")
+
+          Path("app/build.gradle.kts").write_text('''plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.paril.sellerhub"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.paril.sellerhub"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 2
+                  versionName = "2.0.0"
+              }
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                      proguardFiles(
+                          getDefaultProguardFile("proguard-android-optimize.txt"),
+                          "proguard-rules.pro"
+                      )
                   }
               }
-              dependencyResolutionManagement {
-                  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-                  repositories {
-                      google()
-                      mavenCentral()
-                  }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
               }
-              rootProject.name = "SellerHubPro"
-              include(":app")
-              ''',
-              "build.gradle.kts": '''plugins {
-                  id("com.android.application") version "8.5.2" apply false
-                  id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+              kotlinOptions {
+                  jvmTarget = "17"
               }
-              ''',
-              "gradle.properties": '''org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-              android.useAndroidX=true
-              android.nonTransitiveRClass=true
-              ''',
-              "app/proguard-rules.pro": '''# keep rules
-              ''',
-              "app/build.gradle.kts": '''plugins {
-                  id("com.android.application")
-                  id("org.jetbrains.kotlin.android")
-              }
-              android {
-                  namespace = "com.paril.sellerhub"
-                  compileSdk = 34
-                  defaultConfig {
-                      applicationId = "com.paril.sellerhub"
-                      minSdk = 24
-                      targetSdk = 34
-                      versionCode = 1
-                      versionName = "1.0.0"
-                  }
-                  buildTypes {
-                      release {
-                          isMinifyEnabled = false
-                          proguardFiles(
-                              getDefaultProguardFile("proguard-android-optimize.txt"),
-                              "proguard-rules.pro"
-                          )
+          }
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
+          }
+          '''.replace("            ", ""), encoding="utf-8")
+
+          (app_main / "res/values/strings.xml").write_text('''<resources>
+              <string name="app_name">Seller Hub Pro</string>
+          </resources>
+          '''.replace("              ", ""), encoding="utf-8")
+
+          accounts = [
+              ("m1", "Meesho 01", "MEESHO", "https://supplier.meesho.com/", "#9F2089", "Meesho01Activity", ":proc_m1"),
+              ("m2", "Meesho 02", "MEESHO", "https://supplier.meesho.com/", "#9F2089", "Meesho02Activity", ":proc_m2"),
+              ("m3", "Meesho 03", "MEESHO", "https://supplier.meesho.com/", "#9F2089", "Meesho03Activity", ":proc_m3"),
+              ("m4", "Meesho 04", "MEESHO", "https://supplier.meesho.com/", "#9F2089", "Meesho04Activity", ":proc_m4"),
+              ("f1", "Flipkart 01", "FLIPKART", "https://seller.flipkart.com/", "#2874F0", "Flipkart01Activity", ":proc_f1"),
+              ("f2", "Flipkart 02", "FLIPKART", "https://seller.flipkart.com/", "#2874F0", "Flipkart02Activity", ":proc_f2"),
+              ("f3", "Flipkart 03", "FLIPKART", "https://seller.flipkart.com/", "#2874F0", "Flipkart03Activity", ":proc_f3"),
+              ("f4", "Flipkart 04", "FLIPKART", "https://seller.flipkart.com/", "#2874F0", "Flipkart04Activity", ":proc_f4"),
+          ]
+
+          manifest_activities = "\n        ".join(
+              f'<activity android:name=".{cls}" android:exported="false" android:process="{proc}" android:configChanges="orientation|screenSize|keyboardHidden" />'
+              for _, _, _, _, _, cls, proc in accounts
+          )
+
+          (app_main / "AndroidManifest.xml").write_text(f'''<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <application
+                  android:allowBackup="true"
+                  android:label="Seller Hub Pro"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+                  android:usesCleartextTraffic="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  {manifest_activities}
+              </application>
+          </manifest>
+          '''.replace("          ", ""), encoding="utf-8")
+
+          java_pkg = app_main / "java/com/paril/sellerhub"
+
+          (java_pkg / "AccountBaseActivity.kt").write_text('''package com.paril.sellerhub
+
+          import android.annotation.SuppressLint
+          import android.app.DownloadManager
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.Color
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Environment
+          import android.view.Gravity
+          import android.view.View
+          import android.view.ViewGroup
+          import android.webkit.*
+          import android.widget.*
+          import androidx.appcompat.app.AppCompatActivity
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          open class AccountBaseActivity : AppCompatActivity() {
+              open val accountId: String = "acc"
+              open val accountName: String = "Account"
+              open val platformName: String = "SELLER"
+              open val panelUrl: String = "https://supplier.meesho.com/"
+
+              private lateinit var webView: WebView
+              private lateinit var progressBar: ProgressBar
+
+              @SuppressLint("SetJavaScriptEnabled")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                      try {
+                          WebView.setDataDirectorySuffix("sellerhub_$accountId")
+                      } catch (_: IllegalStateException) {
                       }
                   }
-                  compileOptions {
-                      sourceCompatibility = JavaVersion.VERSION_17
-                      targetCompatibility = JavaVersion.VERSION_17
-                  }
-                  kotlinOptions {
-                      jvmTarget = "17"
-                  }
-              }
-              dependencies {
-                  implementation("androidx.core:core-ktx:1.13.1")
-                  implementation("androidx.appcompat:appcompat:1.7.0")
-                  implementation("com.google.android.material:material:1.12.0")
-              }
-              ''',
-              "app/src/main/AndroidManifest.xml": '''<?xml version="1.0" encoding="utf-8"?>
-              <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-                  <uses-permission android:name="android.permission.INTERNET" />
-                  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-                  <application
-                      android:allowBackup="true"
-                      android:label="Seller Hub Pro"
-                      android:supportsRtl="true"
-                      android:theme="@style/Theme.Material3.DayNight.NoActionBar"
-                      android:usesCleartextTraffic="true">
-                      <activity
-                          android:name=".MainActivity"
-                          android:exported="true"
-                          android:configChanges="orientation|screenSize|keyboardHidden">
-                          <intent-filter>
-                              <action android:name="android.intent.action.MAIN" />
-                              <category android:name="android.intent.category.LAUNCHER" />
-                          </intent-filter>
-                      </activity>
-                  </application>
-              </manifest>
-              ''',
-              "app/src/main/res/values/strings.xml": '''<resources>
-                  <string name="app_name">Seller Hub Pro</string>
-              </resources>
-              ''',
-              "app/src/main/java/com/paril/sellerhub/MainActivity.kt": '''package com.paril.sellerhub
+                  super.onCreate(savedInstanceState)
 
-              import android.annotation.SuppressLint
-              import android.app.DownloadManager
-              import android.content.Context
-              import android.content.Intent
-              import android.graphics.Color
-              import android.graphics.drawable.GradientDrawable
-              import android.net.Uri
-              import android.os.Bundle
-              import android.os.Environment
-              import android.view.Gravity
-              import android.view.View
-              import android.view.ViewGroup
-              import android.webkit.*
-              import android.widget.*
-              import androidx.appcompat.app.AppCompatActivity
-              import org.json.JSONArray
-              import org.json.JSONObject
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(Color.parseColor("#F4F6F9"))
+                  }
 
-              data class SellerAccount(
-                  val id: String,
-                  val name: String,
-                  val platform: String,
-                  val url: String,
-                  val accentColor: Int
+                  val topBar = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setBackgroundColor(Color.WHITE)
+                      setPadding(20, 16, 20, 16)
+                      elevation = 8f
+                  }
+
+                  val backBtn = Button(this).apply {
+                      text = "←"
+                      setOnClickListener { finish() }
+                  }
+                  val title = TextView(this).apply {
+                      text = "$accountName ($platformName)"
+                      textSize = 16f
+                      setTypeface(typeface, android.graphics.Typeface.BOLD)
+                      setTextColor(Color.parseColor("#0F172A"))
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                          marginStart = 16
+                      }
+                  }
+                  val saveOtpBtn = Button(this).apply {
+                      text = "Save OTP"
+                      setOnClickListener { promptSaveOtp() }
+                  }
+                  val reloadBtn = Button(this).apply {
+                      text = "↻"
+                      setOnClickListener { webView.reload() }
+                  }
+                  topBar.addView(backBtn)
+                  topBar.addView(title)
+                  topBar.addView(saveOtpBtn)
+                  topBar.addView(reloadBtn)
+
+                  progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                      max = 100
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 8)
+                  }
+
+                  webView = WebView(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                      settings.javaScriptEnabled = true
+                      settings.domStorageEnabled = true
+                      settings.databaseEnabled = true
+                      settings.loadWithOverviewMode = true
+                      settings.useWideViewPort = true
+                      settings.setSupportMultipleWindows(true)
+                      settings.userAgentString =
+                          "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+
+                      CookieManager.getInstance().setAcceptCookie(true)
+                      CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                      webChromeClient = object : WebChromeClient() {
+                          override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                              progressBar.progress = newProgress
+                              progressBar.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
+                          }
+                      }
+                      webViewClient = object : WebViewClient() {
+                          override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean = false
+                      }
+                      setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+                          try {
+                              val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                              val req = DownloadManager.Request(Uri.parse(url)).apply {
+                                  addRequestHeader("User-Agent", userAgent)
+                                  setTitle(fileName)
+                                  setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                  setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                              }
+                              (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                              Toast.makeText(this@AccountBaseActivity, "Label downloading: $fileName", Toast.LENGTH_SHORT).show()
+                          } catch (_: Exception) {
+                              startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                          }
+                      }
+                      loadUrl(panelUrl)
+                  }
+
+                  root.addView(topBar)
+                  root.addView(progressBar)
+                  root.addView(webView)
+                  setContentView(root)
+              }
+
+              private fun promptSaveOtp() {
+                  val input = EditText(this).apply {
+                      hint = "Enter Return OTP"
+                      inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                  }
+                  android.app.AlertDialog.Builder(this)
+                      .setTitle("Save OTP — $accountName")
+                      .setView(input)
+                      .setPositiveButton("Save") { _, _ ->
+                          val code = input.text.toString().trim()
+                          if (code.isNotEmpty()) {
+                              val prefs = getSharedPreferences("seller_hub_otps", Context.MODE_PRIVATE)
+                              val arr = try { JSONArray(prefs.getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                              arr.put(JSONObject().apply {
+                                  put("account", accountName)
+                                  put("platform", platformName)
+                                  put("otp", code)
+                              })
+                              prefs.edit().putString("items", arr.toString()).apply()
+                              Toast.makeText(this, "OTP saved for $accountName", Toast.LENGTH_SHORT).show()
+                          }
+                      }
+                      .setNegativeButton("Cancel", null)
+                      .show()
+              }
+          }
+          '''.replace("          ", ""), encoding="utf-8")
+
+          for acc_id, acc_name, platform, url, _, cls, _ in accounts:
+              (java_pkg / f"{cls}.kt").write_text(f'''package com.paril.sellerhub
+
+              class {cls} : AccountBaseActivity() {{
+                  override val accountId: String = "{acc_id}"
+                  override val accountName: String = "{acc_name}"
+                  override val platformName: String = "{platform}"
+                  override val panelUrl: String = "{url}"
+              }}
+              '''.replace("              ", ""), encoding="utf-8")
+
+          activity_map = "\n        ".join(
+              f'"{acc_id}" to {cls}::class.java'
+              for acc_id, _, _, _, _, cls, _ in accounts
+          )
+
+          (java_pkg / "MainActivity.kt").write_text(f'''package com.paril.sellerhub
+
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.Color
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Bundle
+          import android.view.View
+          import android.view.ViewGroup
+          import android.widget.*
+          import androidx.appcompat.app.AppCompatActivity
+          import org.json.JSONArray
+
+          data class SellerCard(val id: String, val name: String, val platform: String, val colorHex: String)
+
+          class MainActivity : AppCompatActivity() {{
+              private val cards = listOf(
+                  SellerCard("m1", "Meesho 01", "MEESHO", "#9F2089"),
+                  SellerCard("m2", "Meesho 02", "MEESHO", "#9F2089"),
+                  SellerCard("m3", "Meesho 03", "MEESHO", "#9F2089"),
+                  SellerCard("m4", "Meesho 04", "MEESHO", "#9F2089"),
+                  SellerCard("f1", "Flipkart 01", "FLIPKART", "#2874F0"),
+                  SellerCard("f2", "Flipkart 02", "FLIPKART", "#2874F0"),
+                  SellerCard("f3", "Flipkart 03", "FLIPKART", "#2874F0"),
+                  SellerCard("f4", "Flipkart 04", "FLIPKART", "#2874F0")
               )
 
-              class MainActivity : AppCompatActivity() {
-                  private val accounts = listOf(
-                      SellerAccount("m1", "Meesho 01", "MEESHO", "https://supplier.meesho.com/", Color.parseColor("#9F2089")),
-                      SellerAccount("m2", "Meesho 02", "MEESHO", "https://supplier.meesho.com/", Color.parseColor("#9F2089")),
-                      SellerAccount("m3", "Meesho 03", "MEESHO", "https://supplier.meesho.com/", Color.parseColor("#9F2089")),
-                      SellerAccount("m4", "Meesho 04", "MEESHO", "https://supplier.meesho.com/", Color.parseColor("#9F2089")),
-                      SellerAccount("f1", "Flipkart 01", "FLIPKART", "https://seller.flipkart.com/", Color.parseColor("#2874F0")),
-                      SellerAccount("f2", "Flipkart 02", "FLIPKART", "https://seller.flipkart.com/", Color.parseColor("#2874F0")),
-                      SellerAccount("f3", "Flipkart 03", "FLIPKART", "https://seller.flipkart.com/", Color.parseColor("#2874F0")),
-                      SellerAccount("f4", "Flipkart 04", "FLIPKART", "https://seller.flipkart.com/", Color.parseColor("#2874F0"))
-                  )
-                  private lateinit var rootContainer: FrameLayout
-                  private lateinit var dashboardView: ScrollView
-                  private lateinit var workspaceView: LinearLayout
-                  private lateinit var otpVaultView: ScrollView
-                  private lateinit var webView: WebView
-                  private lateinit var workspaceTitle: TextView
-                  private lateinit var progressBar: ProgressBar
-                  private var activeFilter = "ALL"
-                  private var currentAccount: SellerAccount? = null
-                  private val otpPrefs by lazy { getSharedPreferences("seller_hub_otps", Context.MODE_PRIVATE) }
+              private val activityMap = mapOf(
+                  {activity_map}
+              )
 
-                  override fun onCreate(savedInstanceState: Bundle?) {
-                      super.onCreate(savedInstanceState)
-                      val outerLayout = LinearLayout(this).apply {
-                          orientation = LinearLayout.VERTICAL
-                          setBackgroundColor(Color.parseColor("#F4F6F9"))
-                      }
-                      rootContainer = FrameLayout(this).apply {
-                          layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-                      }
-                      dashboardView = buildDashboardView()
-                      otpVaultView = buildOtpVaultView()
-                      workspaceView = buildWorkspaceView()
-                      rootContainer.addView(dashboardView)
-                      rootContainer.addView(otpVaultView)
-                      rootContainer.addView(workspaceView)
-                      showTab("DASHBOARD")
-                      outerLayout.addView(rootContainer)
-                      outerLayout.addView(buildBottomNav())
-                      setContentView(outerLayout)
-                  }
+              private lateinit var dashView: ScrollView
+              private lateinit var otpView: ScrollView
+              private lateinit var otpList: LinearLayout
+              private var filter = "ALL"
 
-                  private fun showTab(tab: String) {
-                      dashboardView.visibility = if (tab == "DASHBOARD") View.VISIBLE else View.GONE
-                      otpVaultView.visibility = if (tab == "OTP") View.VISIBLE else View.GONE
-                      workspaceView.visibility = if (tab == "WORKSPACE") View.VISIBLE else View.GONE
-                      if (tab == "OTP") refreshOtpList()
-                  }
+              override fun onCreate(savedInstanceState: Bundle?) {{
+                  super.onCreate(savedInstanceState)
+                  val outer = LinearLayout(this).apply {{
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(Color.parseColor("#F4F6F9"))
+                  }}
+                  val holder = FrameLayout(this).apply {{
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+                  }}
+                  dashView = buildDash()
+                  otpView = buildOtpVault()
+                  holder.addView(dashView)
+                  holder.addView(otpView)
+                  showTab("DASH")
 
-                  private fun buildBottomNav(): LinearLayout = LinearLayout(this).apply {
+                  val nav = LinearLayout(this).apply {{
                       orientation = LinearLayout.HORIZONTAL
                       setBackgroundColor(Color.WHITE)
                       elevation = 12f
-                      setPadding(8, 8, 8, 8)
-                      listOf(
-                          Triple("Dashboard", "DASHBOARD", Color.parseColor("#0F172A")),
-                          Triple("Panel OTPs", "OTP", Color.parseColor("#0F766E")),
-                          Triple("Active Panel", "WORKSPACE", Color.parseColor("#2874F0"))
-                      ).forEach { (label, key, color) ->
-                          addView(Button(this@MainActivity).apply {
-                              text = label
-                              textSize = 13f
-                              setTextColor(color)
-                              background = null
-                              layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
-                              setOnClickListener {
-                                  if (key == "WORKSPACE" && currentAccount == null) openAccount(accounts.first())
-                                  else showTab(key)
-                              }
-                          })
-                      }
-                  }
+                      padding(8)
+                  }}
+                  nav.addView(Button(this).apply {{
+                      text = "Dashboard"
+                      layoutParams = LinearLayout.LayoutParams(0, 120, 1f)
+                      setOnClickListener {{ showTab("DASH") }}
+                  }})
+                  nav.addView(Button(this).apply {{
+                      text = "Panel OTPs"
+                      layoutParams = LinearLayout.LayoutParams(0, 120, 1f)
+                      setOnClickListener {{ showTab("OTP") }}
+                  }})
 
-                  private fun buildDashboardView(): ScrollView {
-                      val scroll = ScrollView(this).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
-                      val container = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                      container.addView(TextView(this).apply {
-                          text = "Seller Hub Pro"
-                          textSize = 24f
-                          setTypeface(typeface, android.graphics.Typeface.BOLD)
-                          setTextColor(Color.parseColor("#0F172A"))
-                      })
-                      container.addView(TextView(this).apply {
-                          text = "8 Accounts • Common Dispatch & Return OTP Desk"
-                          textSize = 13f
-                          setTextColor(Color.parseColor("#64748B"))
-                          setPadding(0, dp(2), 0, dp(14))
-                      })
-                      val kpiRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 3f }
-                      kpiRow.addView(makeKpiCard("Accounts", "8", "#0F172A"))
-                      kpiRow.addView(makeKpiCard("Saved OTPs", getOtpArray().length().toString(), "#0F766E"))
-                      kpiRow.addView(makeKpiCard("Labels", "PDF Ready", "#2874F0"))
-                      container.addView(kpiRow)
-                      val filterRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(14), 0, dp(10)) }
-                      val gridHolder = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                      listOf("ALL", "MEESHO", "FLIPKART").forEach { filter ->
-                          filterRow.addView(Button(this).apply {
-                              text = filter
-                              textSize = 12f
-                              layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) }
-                              setOnClickListener { activeFilter = filter; renderAccountCards(gridHolder) }
-                          })
-                      }
-                      container.addView(filterRow)
-                      renderAccountCards(gridHolder)
-                      container.addView(gridHolder)
-                      scroll.addView(container)
-                      return scroll
-                  }
+                  outer.addView(holder)
+                  outer.addView(nav)
+                  setContentView(outer)
+              }}
 
-                  private fun renderAccountCards(holder: LinearLayout) {
-                      holder.removeAllViews()
-                      val filtered = accounts.filter { activeFilter == "ALL" || it.platform == activeFilter }
-                      var i = 0
-                      while (i < filtered.size) {
-                          val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; weightSum = 2f }
-                          row.addView(makeAccountCard(filtered[i]))
-                          if (i + 1 < filtered.size) row.addView(makeAccountCard(filtered[i + 1]))
-                          else row.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 1, 1f) })
-                          holder.addView(row)
-                          i += 2
-                      }
-                  }
+              override fun onResume() {{
+                  super.onResume()
+                  refreshOtps()
+              }}
 
-                  private fun makeAccountCard(account: SellerAccount): LinearLayout = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setPadding(dp(14), dp(14), dp(14), dp(14))
-                      background = roundedBg(Color.WHITE, 16f)
-                      elevation = 3f
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(8)) }
-                      addView(TextView(this@MainActivity).apply {
-                          text = account.platform; textSize = 10f; setTextColor(Color.WHITE)
-                          setPadding(dp(8), dp(2), dp(8), dp(2)); background = roundedBg(account.accentColor, 8f)
-                      })
-                      addView(TextView(this@MainActivity).apply {
-                          text = account.name; textSize = 16f; setTypeface(typeface, android.graphics.Typeface.BOLD)
-                          setTextColor(Color.parseColor("#0F172A")); setPadding(0, dp(8), 0, dp(2))
-                      })
-                      addView(TextView(this@MainActivity).apply {
-                          text = "Open Panel • Orders & OTP →"; textSize = 12f; setTextColor(account.accentColor)
-                      })
-                      setOnClickListener { openAccount(account) }
-                  }
+              private fun showTab(tab: String) {{
+                  dashView.visibility = if (tab == "DASH") View.VISIBLE else View.GONE
+                  otpView.visibility = if (tab == "OTP") View.VISIBLE else View.GONE
+                  if (tab == "OTP") refreshOtps()
+              }}
 
-                  private fun makeKpiCard(label: String, value: String, accentHex: String): LinearLayout = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(12), dp(12), dp(12))
-                      background = roundedBg(Color.WHITE, 14f)
-                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
-                      addView(TextView(this@MainActivity).apply { text = value; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.parseColor(accentHex)) })
-                      addView(TextView(this@MainActivity).apply { text = label; textSize = 11f; setTextColor(Color.parseColor("#64748B")) })
-                  }
+              private fun buildDash(): ScrollView {{
+                  val scroll = ScrollView(this).apply {{ padding(40) }}
+                  val col = LinearLayout(this).apply {{ orientation = LinearLayout.VERTICAL }}
+                  col.addView(TextView(this).apply {{
+                      text = "Seller Hub Pro v2"
+                      textSize = 24f
+                      setTypeface(typeface, android.graphics.Typeface.BOLD)
+                      setTextColor(Color.parseColor("#0F172A"))
+                  }})
+                  col.addView(TextView(this).apply {{
+                      text = "8 Isolated Accounts • Separate Session Storage"
+                      textSize = 13f
+                      setTextColor(Color.parseColor("#64748B"))
+                  }})
 
-                  @SuppressLint("SetJavaScriptEnabled")
-                  private fun buildWorkspaceView(): LinearLayout {
-                      val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                      val topBar = LinearLayout(this).apply {
-                          orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                          setBackgroundColor(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8)); elevation = 6f
-                      }
-                      topBar.addView(Button(this).apply { text = "←"; layoutParams = LinearLayout.LayoutParams(dp(46), dp(42)); setOnClickListener { showTab("DASHBOARD") } })
-                      workspaceTitle = TextView(this).apply {
-                          text = "Select Account"; textSize = 15f; setTypeface(typeface, android.graphics.Typeface.BOLD)
-                          setTextColor(Color.parseColor("#0F172A"))
-                          layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(8) }
-                      }
-                      topBar.addView(workspaceTitle)
-                      topBar.addView(Button(this).apply { text = "Save OTP"; textSize = 12f; setOnClickListener { currentAccount?.let { promptSaveOtp(it) } } })
-                      topBar.addView(Button(this).apply { text = "↻"; layoutParams = LinearLayout.LayoutParams(dp(46), dp(42)); setOnClickListener { webView.reload() } })
-                      progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                          max = 100; layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3))
-                      }
-                      webView = WebView(this).apply {
-                          layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-                          settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.databaseEnabled = true
-                          settings.loadWithOverviewMode = true; settings.useWideViewPort = true; settings.setSupportMultipleWindows(true)
-                          settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
-                          CookieManager.getInstance().setAcceptCookie(true)
-                          CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                          webChromeClient = object : WebChromeClient() {
-                              override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                                  progressBar.progress = newProgress
-                                  progressBar.visibility = if (newProgress < 100) View.VISIBLE else View.GONE
-                              }
-                          }
-                          webViewClient = object : WebViewClient() {}
-                          setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
-                              try {
-                                  val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
-                                  val req = DownloadManager.Request(Uri.parse(url)).apply {
-                                      addRequestHeader("User-Agent", userAgent)
-                                      setTitle(fileName)
-                                      setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                      setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-                                  }
-                                  (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                                  Toast.makeText(this@MainActivity, "Label downloading: $fileName", Toast.LENGTH_SHORT).show()
-                              } catch (_: Exception) {
-                                  startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                              }
-                          }
-                      }
-                      layout.addView(topBar); layout.addView(progressBar); layout.addView(webView)
-                      return layout
-                  }
+                  val grid = LinearLayout(this).apply {{ orientation = LinearLayout.VERTICAL }}
+                  val filterRow = LinearLayout(this).apply {{ orientation = LinearLayout.HORIZONTAL }}
+                  listOf("ALL", "MEESHO", "FLIPKART").forEach {{ f ->
+                      filterRow.addView(Button(this).apply {{
+                          text = f
+                          layoutParams = LinearLayout.LayoutParams(0, 110, 1f).apply {{ marginEnd = 12 }}
+                          setOnClickListener {{ filter = f; renderGrid(grid) }}
+                      }})
+                  }}
+                  col.addView(filterRow)
+                  renderGrid(grid)
+                  col.addView(grid)
+                  scroll.addView(col)
+                  return scroll
+              }}
 
-                  private fun openAccount(account: SellerAccount) {
-                      currentAccount = account
-                      workspaceTitle.text = "${account.name} (${account.platform})"
-                      showTab("WORKSPACE")
-                      CookieManager.getInstance().flush()
-                      webView.loadUrl(account.url)
-                  }
+              private fun renderGrid(grid: LinearLayout) {{
+                  grid.removeAllViews()
+                  val list = cards.filter {{ filter == "ALL" || it.platform == filter }}
+                  var i = 0
+                  while (i < list.size) {{
+                      val row = LinearLayout(this).apply {{ orientation = LinearLayout.HORIZONTAL; weightSum = 2f }}
+                      row.addView(makeCard(list[i]))
+                      if (i + 1 < list.size) row.addView(makeCard(list[i + 1]))
+                      else row.addView(View(this).apply {{ layoutParams = LinearLayout.LayoutParams(0, 1, 1f) }})
+                      grid.addView(row)
+                      i += 2
+                  }}
+              }}
 
-                  private fun promptSaveOtp(account: SellerAccount) {
-                      val input = EditText(this).apply { hint = "Return OTP"; inputType = android.text.InputType.TYPE_CLASS_NUMBER }
-                      android.app.AlertDialog.Builder(this).setTitle("Save OTP — ${account.name}").setView(input)
-                          .setPositiveButton("Save") { _, _ ->
-                              val code = input.text.toString().trim()
-                              if (code.isNotEmpty()) {
-                                  val arr = getOtpArray()
-                                  arr.put(JSONObject().apply { put("account", account.name); put("platform", account.platform); put("otp", code) })
-                                  otpPrefs.edit().putString("items", arr.toString()).apply()
-                                  Toast.makeText(this, "OTP saved for ${account.name}", Toast.LENGTH_SHORT).show()
-                              }
-                          }.setNegativeButton("Cancel", null).show()
-                  }
+              private fun makeCard(card: SellerCard): LinearLayout = LinearLayout(this).apply {{
+                  orientation = LinearLayout.VERTICAL
+                  padding(36)
+                  background = GradientDrawable().apply {{ setColor(Color.WHITE); cornerRadius = 36f }}
+                  elevation = 6f
+                  layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {{
+                      setMargins(10, 10, 10, 16)
+                  }}
+                  addView(TextView(this@MainActivity).apply {{
+                      text = card.platform; textSize = 11f; setTextColor(Color.WHITE)
+                      setPadding(20, 6, 20, 6)
+                      background = GradientDrawable().apply {{ setColor(Color.parseColor(card.colorHex)); cornerRadius = 20f }}
+                  }})
+                  addView(TextView(this@MainActivity).apply {{
+                      text = card.name; textSize = 17f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+                      setTextColor(Color.parseColor("#0F172A"))
+                  }})
+                  addView(TextView(this@MainActivity).apply {{
+                      text = "Open Isolated Panel →"; textSize = 12f; setTextColor(Color.parseColor(card.colorHex))
+                  }})
+                  setOnClickListener {{
+                      activityMap[card.id]?.let {{ cls -> startActivity(Intent(this@MainActivity, cls)) }}
+                  }}
+              }}
 
-                  private lateinit var otpListContainer: LinearLayout
-                  private fun buildOtpVaultView(): ScrollView {
-                      val scroll = ScrollView(this).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
-                      val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                      root.addView(TextView(this).apply { text = "Panel Return OTP Vault"; textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(Color.parseColor("#0F172A")) })
-                      otpListContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, dp(12), 0, 0) }
-                      root.addView(otpListContainer)
-                      root.addView(Button(this).apply { text = "Clear All OTPs"; setOnClickListener { otpPrefs.edit().remove("items").apply(); refreshOtpList() } })
-                      scroll.addView(root); refreshOtpList(); return scroll
-                  }
+              private fun buildOtpVault(): ScrollView {{
+                  val scroll = ScrollView(this).apply {{ padding(40) }}
+                  val col = LinearLayout(this).apply {{ orientation = LinearLayout.VERTICAL }}
+                  col.addView(TextView(this).apply {{
+                      text = "Panel Return OTP Vault"; textSize = 20f; setTypeface(typeface, android.graphics.Typeface.BOLD)
+                  }})
+                  otpList = LinearLayout(this).apply {{ orientation = LinearLayout.VERTICAL }}
+                  col.addView(otpList)
+                  col.addView(Button(this).apply {{
+                      text = "Clear All OTPs"
+                      setOnClickListener {{
+                          getSharedPreferences("seller_hub_otps", Context.MODE_PRIVATE).edit().remove("items").apply()
+                          refreshOtps()
+                      }}
+                  }})
+                  scroll.addView(col)
+                  refreshOtps()
+                  return scroll
+              }}
 
-                  private fun refreshOtpList() {
-                      if (!::otpListContainer.isInitialized) return
-                      otpListContainer.removeAllViews()
-                      val arr = getOtpArray()
-                      if (arr.length() == 0) {
-                          otpListContainer.addView(TextView(this).apply { text = "Abhi koi OTP save nahi hai."; setTextColor(Color.parseColor("#64748B")) })
-                          return
-                      }
-                      for (i in arr.length() - 1 downTo 0) {
-                          val item = arr.getJSONObject(i)
-                          otpListContainer.addView(TextView(this).apply {
-                              text = "${item.optString("account")} (${item.optString("platform")}) → OTP: ${item.optString("otp")}"
-                              textSize = 15f; setPadding(dp(14), dp(12), dp(14), dp(12)); background = roundedBg(Color.WHITE, 12f)
-                              layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
-                          })
-                      }
-                  }
+              private fun refreshOtps() {{
+                  if (!::otpList.isInitialized) return
+                  otpList.removeAllViews()
+                  val raw = getSharedPreferences("seller_hub_otps", Context.MODE_PRIVATE).getString("items", "[]") ?: "[]"
+                  val arr = try {{ JSONArray(raw) }} catch (_: Exception) {{ JSONArray() }}
+                  if (arr.length() == 0) {{
+                      otpList.addView(TextView(this).apply {{ text = "Abhi koi OTP save nahi hai." }})
+                      return
+                  }}
+                  for (i in arr.length() - 1 downTo 0) {{
+                      val o = arr.getJSONObject(i)
+                      otpList.addView(TextView(this).apply {{
+                          text = "${{o.optString("account")}} (${{o.optString("platform")}}) → OTP: ${{o.optString("otp")}}"
+                          padding(32)
+                          background = GradientDrawable().apply {{ setColor(Color.WHITE); cornerRadius = 28f }}
+                          layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {{ bottomMargin = 18 }}
+                      }})
+                  }}
+              }}
 
-                  private fun getOtpArray(): JSONArray = try { JSONArray(otpPrefs.getString("items", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-                  private fun roundedBg(color: Int, radiusDp: Float): GradientDrawable = GradientDrawable().apply { setColor(color); cornerRadius = dp(radiusDp).toFloat() }
-                  private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-                  private fun dp(value: Float): Int = (value * resources.displayMetrics.density).toInt()
-              }
-              '''
-          }
-
-          for rel, content in files.items():
-              p = Path(rel)
-              p.parent.mkdir(parents=True, exist_ok=True)
-              lines = [line.lstrip() for line in content.splitlines()]
-              p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+              private fun View.padding(v: Int) = setPadding(v, v, v, v)
+          }}
+          '''.replace("          ", ""), encoding="utf-8")
           PY
 
       - name: Generate Gradle Wrapper & Build Debug APK
